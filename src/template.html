@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Close Call</title>
+<link rel="icon" href="data:,">
+<style>
+/*@FONTS@*/
+  html, body { margin: 0; height: 100%; background: #070c11; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; }
+  #name-input { position: fixed; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; }
+  canvas { display: block; touch-action: none; background: #0f1923; -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="600"></canvas>
+<input id="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your name">
+<script>
+'use strict';
+(() => {
+const MANIFEST = /*@MANIFEST@*/;
+/*@SCRIPT@*/
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,302 @@
+{
+  "roster": [
+    {
+      "name": "Reyna",
+      "role": "Duelist",
+      "colors": [
+        "#662d62",
+        "#0f1923",
+        "#2f2664",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-reyna-icon.webp",
+      "token": "assets/agent-reyna-token.webp"
+    },
+    {
+      "name": "Phoenix",
+      "role": "Duelist",
+      "colors": [
+        "#74321c",
+        "#0f1923",
+        "#262423",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-phoenix-icon.webp",
+      "token": "assets/agent-phoenix-token.webp"
+    },
+    {
+      "name": "Sage",
+      "role": "Sentinel",
+      "colors": [
+        "#1f5148",
+        "#0f1923",
+        "#102d23",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-sage-icon.webp",
+      "token": "assets/agent-sage-token.webp"
+    },
+    {
+      "name": "Omen",
+      "role": "Controller",
+      "colors": [
+        "#433178",
+        "#0f1923",
+        "#344673",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-omen-icon.webp",
+      "token": "assets/agent-omen-token.webp"
+    },
+    {
+      "name": "Killjoy",
+      "role": "Sentinel",
+      "colors": [
+        "#522162",
+        "#0f1923",
+        "#413950",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-killjoy-icon.webp",
+      "token": "assets/agent-killjoy-token.webp"
+    },
+    {
+      "name": "Neon",
+      "role": "Duelist",
+      "colors": [
+        "#413476",
+        "#0f1923",
+        "#38328e",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-neon-icon.webp",
+      "token": "assets/agent-neon-token.webp"
+    },
+    {
+      "name": "Clove",
+      "role": "Controller",
+      "colors": [
+        "#4b1d80",
+        "#0f1923",
+        "#c347c7",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-clove-icon.webp",
+      "token": "assets/agent-clove-token.webp"
+    },
+    {
+      "name": "Yoru",
+      "role": "Duelist",
+      "colors": [
+        "#222b67",
+        "#0f1923",
+        "#261e4f",
+        "#0f1923"
+      ],
+      "icon": "assets/agent-yoru-icon.webp",
+      "token": "assets/agent-yoru-token.webp"
+    }
+  ],
+  "casters": {
+    "rail": {
+      "kind": "rail",
+      "agent": "Sova",
+      "ability": "Hunter's Fury",
+      "token": "assets/agent-sova-token.webp",
+      "feed": "assets/agent-sova-feed.webp",
+      "icon": "assets/ability-hunter-s-fury.webp"
+    },
+    "frag": {
+      "kind": "frag",
+      "agent": "Raze",
+      "ability": "Blast Pack",
+      "token": "assets/agent-raze-token.webp",
+      "feed": "assets/agent-raze-feed.webp",
+      "icon": "assets/ability-blast-pack.webp"
+    },
+    "drone": {
+      "kind": "drone",
+      "agent": "Raze",
+      "ability": "Boom Bot",
+      "token": "assets/agent-raze-token.webp",
+      "feed": "assets/agent-raze-feed.webp",
+      "icon": "assets/ability-boom-bot.webp"
+    },
+    "wall": {
+      "kind": "wall",
+      "agent": "Harbor",
+      "ability": "High Tide",
+      "token": "assets/agent-harbor-token.webp",
+      "feed": "assets/agent-harbor-feed.webp",
+      "icon": "assets/ability-high-tide.webp"
+    },
+    "fire": {
+      "kind": "fire",
+      "agent": "Brimstone",
+      "ability": "Incendiary",
+      "token": "assets/agent-brimstone-token.webp",
+      "feed": "assets/agent-brimstone-feed.webp",
+      "icon": "assets/ability-incendiary.webp"
+    },
+    "knives": {
+      "kind": "knives",
+      "agent": "Jett",
+      "ability": "Blade Storm",
+      "token": "assets/agent-jett-token.webp",
+      "feed": "assets/agent-jett-feed.webp",
+      "icon": "assets/ability-blade-storm.webp"
+    }
+  },
+  "ranks": [
+    {
+      "tier": 3,
+      "name": "IRON 1",
+      "color": "#868986",
+      "icon": "assets/rank-3.webp"
+    },
+    {
+      "tier": 4,
+      "name": "IRON 2",
+      "color": "#868986",
+      "icon": "assets/rank-4.webp"
+    },
+    {
+      "tier": 5,
+      "name": "IRON 3",
+      "color": "#868986",
+      "icon": "assets/rank-5.webp"
+    },
+    {
+      "tier": 6,
+      "name": "BRONZE 1",
+      "color": "#a5855d",
+      "icon": "assets/rank-6.webp"
+    },
+    {
+      "tier": 7,
+      "name": "BRONZE 2",
+      "color": "#a5855d",
+      "icon": "assets/rank-7.webp"
+    },
+    {
+      "tier": 8,
+      "name": "BRONZE 3",
+      "color": "#a5855d",
+      "icon": "assets/rank-8.webp"
+    },
+    {
+      "tier": 9,
+      "name": "SILVER 1",
+      "color": "#bbc2c2",
+      "icon": "assets/rank-9.webp"
+    },
+    {
+      "tier": 10,
+      "name": "SILVER 2",
+      "color": "#bbc2c2",
+      "icon": "assets/rank-10.webp"
+    },
+    {
+      "tier": 11,
+      "name": "SILVER 3",
+      "color": "#bbc2c2",
+      "icon": "assets/rank-11.webp"
+    },
+    {
+      "tier": 12,
+      "name": "GOLD 1",
+      "color": "#eccf56",
+      "icon": "assets/rank-12.webp"
+    },
+    {
+      "tier": 13,
+      "name": "GOLD 2",
+      "color": "#eccf56",
+      "icon": "assets/rank-13.webp"
+    },
+    {
+      "tier": 14,
+      "name": "GOLD 3",
+      "color": "#eccf56",
+      "icon": "assets/rank-14.webp"
+    },
+    {
+      "tier": 15,
+      "name": "PLATINUM 1",
+      "color": "#59a9b6",
+      "icon": "assets/rank-15.webp"
+    },
+    {
+      "tier": 16,
+      "name": "PLATINUM 2",
+      "color": "#59a9b6",
+      "icon": "assets/rank-16.webp"
+    },
+    {
+      "tier": 17,
+      "name": "PLATINUM 3",
+      "color": "#59a9b6",
+      "icon": "assets/rank-17.webp"
+    },
+    {
+      "tier": 18,
+      "name": "DIAMOND 1",
+      "color": "#b489c4",
+      "icon": "assets/rank-18.webp"
+    },
+    {
+      "tier": 19,
+      "name": "DIAMOND 2",
+      "color": "#b489c4",
+      "icon": "assets/rank-19.webp"
+    },
+    {
+      "tier": 20,
+      "name": "DIAMOND 3",
+      "color": "#b489c4",
+      "icon": "assets/rank-20.webp"
+    },
+    {
+      "tier": 21,
+      "name": "ASCENDANT 1",
+      "color": "#6ae2af",
+      "icon": "assets/rank-21.webp"
+    },
+    {
+      "tier": 22,
+      "name": "ASCENDANT 2",
+      "color": "#6ae2af",
+      "icon": "assets/rank-22.webp"
+    },
+    {
+      "tier": 23,
+      "name": "ASCENDANT 3",
+      "color": "#6ae2af",
+      "icon": "assets/rank-23.webp"
+    },
+    {
+      "tier": 24,
+      "name": "IMMORTAL 1",
+      "color": "#bb3d65",
+      "icon": "assets/rank-24.webp"
+    },
+    {
+      "tier": 25,
+      "name": "IMMORTAL 2",
+      "color": "#bb3d65",
+      "icon": "assets/rank-25.webp"
+    },
+    {
+      "tier": 26,
+      "name": "IMMORTAL 3",
+      "color": "#bb3d65",
+      "icon": "assets/rank-26.webp"
+    },
+    {
+      "tier": 27,
+      "name": "RADIANT",
+      "color": "#ffffaa",
+      "icon": "assets/rank-27.webp"
+    }
+  ]
+}
