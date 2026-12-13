@@ -10,3 +10,11 @@ Endless arcade dodger for the booth. Your agent's token sits exactly on the curs
 - Sound: recorded effects from Kenney's CC0 packs live in `assets/sfx/<cue>.<n>.mp3` (refresh with `bash scripts/fetch-sounds.sh`, picks listed in that script). Cues without a file fall back to the synth in `src/js/08-audio.js`.
 - Scoring: point values are in `POINTS` in `src/js/02-state.js`; rank badges scale to `RANK_TOP`.
 - Debug URL params: `?round=7` start at a round, `?god` no damage, `?autoplay` skip the title.
+
+## Built with JetBrains tools
+
+Developed in WebStorm, with shared run configurations in `.idea/runConfigurations/` (run `build` from the IDE or `pnpm build`). The offline leaderboard was built with Junie, WebStorm's AI agent. See [AI_SHOWCASE.md](AI_SHOWCASE.md) for the workflow.
+
+## License
+
+[MIT](LICENSE)
