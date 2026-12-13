@@ -1,0 +1,15 @@
+{
+  "name": "close-call",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "fetch-assets": "node scripts/fetch-assets.mjs",
+    "fetch-sounds": "bash scripts/fetch-sounds.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
+  }
+}
