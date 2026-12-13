@@ -1,9 +1,11 @@
 // ============================================================ input
 const ptr = { x: W / 2, y: H / 2, hover: false };
+const TOUCH_GAIN = 1;
+let drag = null;
 
 function toLogical(e) {
   const r = canvas.getBoundingClientRect();
-  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+  return { x: (e.clientX - r.left - view.x) / view.scale, y: (e.clientY - r.top - view.y) / view.scale };
 }
 
 function steer(p) {
@@ -12,6 +14,15 @@ function steer(p) {
   run.player.x = clamp(p.x, 8, W - 8);
   run.player.y = clamp(p.y, 8, H - 8);
 }
+
+function nudge(dx, dy) {
+  const run = game.run;
+  if (game.screen !== 'play' || !run || run.dying) return;
+  run.player.x = clamp(run.player.x + dx * TOUCH_GAIN, 8, W - 8);
+  run.player.y = clamp(run.player.y + dy * TOUCH_GAIN, 8, H - 8);
+}
+
+const isTouch = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
 
 function onPointerMove(p) {
   ptr.x = p.x; ptr.y = p.y; ptr.hover = true;
@@ -75,14 +86,33 @@ canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
   const p = toLogical(e);
+  if (isTouch(e) && game.screen === 'play') {
+    if (!drag) drag = { id: e.pointerId, x: p.x, y: p.y };
+    game.idle = 0;
+    return;
+  }
   onPointerMove(p);
   onPress(p);
 });
 canvas.addEventListener('pointermove', (e) => {
   e.preventDefault();
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  if (isTouch(e) && game.screen === 'play') {
+    if (!e.buttons || (drag && drag.id !== e.pointerId)) return;
+    game.idle = 0;
+    const p = toLogical(e);
+    if (!drag) { drag = { id: e.pointerId, x: p.x, y: p.y }; return; }
+    for (const s of events.length ? events : [e]) {
+      const q = toLogical(s);
+      nudge(q.x - drag.x, q.y - drag.y);
+      drag.x = q.x; drag.y = q.y;
+    }
+    return;
+  }
   onPointerMove(toLogical(events.length ? events[events.length - 1] : e));
 });
+const endDrag = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, endDrag);
 canvas.addEventListener('pointerleave', () => { ptr.hover = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => { unlockAudio(); onKey(e); });
@@ -152,6 +182,9 @@ function createRun() {
 function startRun() {
   nameInput.blur();
   game.screen = 'play';
+  resize();
+  ptr.x = W / 2; ptr.y = H / 2;
+  drag = null;
   game.over = null;
   game.idle = 0;
   game.run = createRun();
@@ -161,9 +194,11 @@ function startRun() {
 
 function toTitle() {
   nameInput.blur();
+  drag = null;
   game.run = null;
   game.over = null;
   game.screen = 'title';
+  resize();
   game.idle = 0;
 }
 
@@ -191,6 +226,8 @@ function finishRun(run) {
     bestCombo: run.bestCombo, time: run.t, grazes: run.grazes, baits: run.baits,
   };
   game.screen = 'over';
+  drag = null;
+  resize();
   game.overT = 0;
   game.idle = 0;
   sfx('defeat');

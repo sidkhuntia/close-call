@@ -1,5 +1,6 @@
 // ============================================================ constants
-const W = 960, H = 600, STEP = 1 / 60, TAU = Math.PI * 2;
+let W = 960, H = 600;
+const STEP = 1 / 60, TAU = Math.PI * 2;
 const CORE_R = 5, GRAZE_R = 22, INVULN_TIME = 1.2, NAME_MAX = 12;
 const C = {
   red: '#ff4655', cream: '#ece8e1', teal: '#3ee6c1', amber: '#f5a524',

@@ -103,7 +103,7 @@ const PLAY_BTN = { x: 360, y: 336, w: 240, h: 60 };
 const START_BTN = { x: 360, y: 466, w: 240, h: 58 };
 const BACK_BTN = { x: 430, y: 538, w: 100, h: 36 };
 const AGAIN_BTN = { x: 360, y: 534, w: 240, h: 52 };
-const MUTE_BTN = { x: W - 62, y: 18, w: 44, h: 44 };
+const MUTE_BTN = { x: 898, y: 18, w: 44, h: 44 };
 const slotRect = (i) => ({ x: (W - (ROSTER.length * 66 - 10)) / 2 + i * 66, y: 206, w: 56, h: 56 });
 const NAME_KEYS = buildKeys(['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ0123', '456789']);
 const PLACES = ['1st', '2nd', '3rd', '4th', '5th'];
