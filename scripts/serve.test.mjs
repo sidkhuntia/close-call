@@ -54,6 +54,50 @@ async function runGeneratedGame(booth) {
   return { game: window.__dbg.game, startRun: window.__dbg.startRun, update: window.__dbg.update, storage, requests };
 }
 
+async function runLeaderboard(booth, initialScores) {
+  const html = await readFile(join(ROOT, 'leaderboard.html'), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, 'generated leaderboard script should exist');
+  const storage = new Map();
+  if (initialScores !== undefined) storage.set('closecall.scores.v3', initialScores);
+  const requests = [];
+  const listeners = new Map();
+  const intervals = [];
+  const makeElement = () => ({
+    children: [],
+    append(...children) { this.children.push(...children); },
+  });
+  const list = makeElement();
+  list.replaceChildren = (fragment) => { list.children = fragment.children; };
+  const dateLabel = { textContent: '' };
+  const statusLabel = { textContent: '' };
+  const document = {
+    getElementById: (id) => ({ scores: list, date: dateLabel, status: statusLabel })[id],
+    querySelector: () => ({ content: booth ? 'true' : 'false' }),
+    createElement: makeElement,
+    createDocumentFragment: makeElement,
+  };
+  const window = {
+    addEventListener: (type, callback) => listeners.set(type, callback),
+    setInterval: (callback, delay) => intervals.push({ callback, delay }),
+  };
+  runInNewContext(script, {
+    document,
+    window,
+    localStorage: { getItem: (key) => storage.get(key) || null },
+    fetch: (...args) => { requests.push(args); return Promise.resolve({ ok: true, json: async () => ({ date: today, scores: [] }) }); },
+  });
+  return {
+    storage,
+    requests,
+    intervals,
+    statusLabel,
+    dateLabel,
+    displayedNames: () => list.children.map((row) => row.children[1].textContent),
+    onStorage: listeners.get('storage'),
+  };
+}
+
 function finishDebugRun(game, update, name, score) {
   game.run.name = name;
   game.run.score = score;
@@ -86,9 +130,53 @@ afterEach(async () => {
 
 test('keeps standalone scoring local and booth posting disabled', async () => {
   const html = await readFile(join(ROOT, 'index.html'), 'utf8');
+  const leaderboard = await readFile(join(ROOT, 'leaderboard.html'), 'utf8');
   assert.match(html, /name="close-call-booth" content="false"/);
   assert.doesNotMatch(html, /name="close-call-booth" content="true"/);
   assert.match(html, /localStorage\.setItem\(SCORE_KEY, JSON\.stringify\(game\.scores\)\)/);
+  assert.match(html, /href="\/leaderboard\.html" target="_blank"/);
+  assert.match(leaderboard, /name="close-call-booth" content="false"/);
+  assert.match(leaderboard, /data:font\/woff2;base64,/);
+});
+
+test('public leaderboard reads this browser’s all-time top five and follows storage changes', async () => {
+  const saved = [
+    { name: 'ALPHA', score: 100, date: '2021-01-01' },
+    { name: 'BRAVO', score: 900, date: '2021-01-02' },
+    { name: 'CHARLIE', score: 400, date: '2021-01-03' },
+    { name: 'DELTA', score: 300, date: '2021-01-04' },
+    { name: 'ECHO', score: 200, date: '2021-01-05' },
+    { name: 'FOXTROT', score: 500, date: '2021-01-06' },
+  ];
+  const page = await runLeaderboard(false, JSON.stringify(saved));
+  assert.deepEqual(page.displayedNames(), ['BRAVO', 'FOXTROT', 'CHARLIE', 'DELTA', 'ECHO']);
+  assert.match(page.dateLabel.textContent, /all-time/);
+  assert.equal(page.requests.length, 0);
+  assert.equal(page.intervals.length, 0);
+
+  page.storage.set('closecall.scores.v3', JSON.stringify([{ name: 'GOLF', score: 1000 }]));
+  page.onStorage({ key: 'closecall.scores.v3' });
+  assert.deepEqual(page.displayedNames(), ['GOLF', '—', '—', '—', '—']);
+
+  page.storage.clear();
+  page.onStorage({ key: null });
+  assert.deepEqual(page.displayedNames(), ['—', '—', '—', '—', '—']);
+});
+
+test('public leaderboard handles malformed local scores without requesting the booth API', async () => {
+  const page = await runLeaderboard(false, '{not json');
+  assert.deepEqual(page.displayedNames(), ['—', '—', '—', '—', '—']);
+  assert.match(page.statusLabel.textContent, /Could not read/);
+  assert.equal(page.requests.length, 0);
+});
+
+test('booth leaderboard polls the booth API and schedules automatic refreshes', async () => {
+  const page = await runLeaderboard(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.requests.length, 1);
+  assert.equal(page.requests[0][0], '/api/scores');
+  assert.equal(page.requests[0][1].cache, 'no-store');
+  assert.deepEqual(page.intervals.map(({ delay }) => delay), [3000]);
 });
 
 test('completes two standalone runs into localStorage without posting', async () => {
@@ -125,7 +213,9 @@ test('serves the booth game, scoreboard, and local font assets', async () => {
 
   const leaderboard = await fetch(`${baseUrl}/leaderboard.html`);
   assert.equal(leaderboard.status, 200);
-  assert.match(await leaderboard.text(), /Today's top five/);
+  const leaderboardHtml = await leaderboard.text();
+  assert.match(leaderboardHtml, /name="close-call-booth" content="true"/);
+  assert.match(leaderboardHtml, /Today's top five|High <span>/);
 
   const font = await fetch(`${baseUrl}/assets/fonts/anton.woff2`);
   assert.equal(font.status, 200);

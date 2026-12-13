@@ -14,10 +14,15 @@
   body { display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; }
   #name-input { position: fixed; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; }
   canvas { display: block; touch-action: none; background: #0f1923; -webkit-tap-highlight-color: transparent; }
+  #leaderboard-link { position: fixed; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid rgba(236,232,225,.2); border-radius: 6px; background: rgba(10,17,25,.92); color: #ece8e1; font: 700 14px/1 Barlow, system-ui, sans-serif; text-decoration: none; }
+  #leaderboard-link:hover, #leaderboard-link:focus-visible { border-color: #3ee6c1; color: #3ee6c1; outline: none; }
+  #leaderboard-link[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { #leaderboard-link { transition: none; } }
 </style>
 </head>
 <body>
 <canvas id="game" width="960" height="600"></canvas>
+<a id="leaderboard-link" href="/leaderboard.html" target="_blank" rel="noopener" aria-label="Open the leaderboard in a new tab" hidden>Leaderboard <span aria-hidden="true">↗</span></a>
 <input id="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your name">
 <script>
 'use strict';
@@ -1767,6 +1772,7 @@ function sfx(name, opts = {}) {
 
 // ============================================================ render & resize
 const SCREENS = { title: drawTitle, name: drawNameEntry, over: drawOver };
+const leaderboardLink = document.getElementById('leaderboard-link');
 
 function hotSpot() {
   if (!ptr.hover) return false;
@@ -1787,7 +1793,17 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   if (game.screen === 'play') drawRun(game.run);
   else SCREENS[game.screen]();
+  updateLeaderboardLink();
   setCursor();
+}
+
+function updateLeaderboardLink() {
+  const visible = location.protocol !== 'file:' && (game.screen === 'title' || game.screen === 'over');
+  leaderboardLink.hidden = !visible;
+  if (!visible) return;
+  const rect = canvas.getBoundingClientRect();
+  leaderboardLink.style.left = `${rect.left + rect.width * (16 / W)}px`;
+  leaderboardLink.style.top = `${rect.top + rect.height * (16 / H)}px`;
 }
 
 function resize() {

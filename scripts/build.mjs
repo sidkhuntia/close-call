@@ -33,6 +33,12 @@ const html = readFileSync(join(ROOT, 'src/template.html'), 'utf8')
   .replace('/*@FONTS@*/', () => fontCss)
   .replace('/*@MANIFEST@*/', () => JSON.stringify(manifest))
   .replace('/*@SCRIPT@*/', () => script);
+const leaderboardHtml = readFileSync(join(ROOT, 'src/leaderboard.html'), 'utf8')
+  .replace('/assets/fonts/anton.woff2', () => dataUri('assets/fonts/anton.woff2'))
+  .replace('/assets/fonts/barlow-500.woff2', () => dataUri('assets/fonts/barlow-500.woff2'))
+  .replace('/assets/fonts/barlow-700.woff2', () => dataUri('assets/fonts/barlow-700.woff2'));
 
 writeFileSync(join(ROOT, 'index.html'), html);
+writeFileSync(join(ROOT, 'leaderboard.html'), leaderboardHtml);
 console.log(`index.html: ${(html.length / 1024 / 1024).toFixed(2)} MB`);
+console.log(`leaderboard.html: ${(leaderboardHtml.length / 1024).toFixed(0)} KB`);

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="close-call-booth" content="false">
 <title>Close Call — Leaderboard</title>
 <style>
   @font-face { font-family: Anton; font-style: normal; font-weight: 400; font-display: swap; src: url('/assets/fonts/anton.woff2') format('woff2'); }
@@ -45,18 +46,20 @@
 <body>
 <main>
   <header>
-    <h1>Today's <span>top five</span></h1>
-    <p id="date">Waiting for today's scores</p>
+    <h1>High <span>scores</span></h1>
+    <p id="date">Loading scores</p>
   </header>
   <div class="columns" aria-hidden="true"><span>Place</span><span>Player</span><span>Score</span></div>
-  <ol id="scores" aria-live="polite" aria-label="Today's top five scores"></ol>
-  <footer id="status" role="status">Connecting to this booth…</footer>
+  <ol id="scores" aria-live="polite" aria-label="Top five scores"></ol>
+  <footer id="status" role="status">Loading scores…</footer>
 </main>
 <script>
   'use strict';
   const list = document.getElementById('scores');
   const dateLabel = document.getElementById('date');
   const statusLabel = document.getElementById('status');
+  const boothMode = document.querySelector('meta[name="close-call-booth"]')?.content === 'true';
+  const scoreKey = 'closecall.scores.v3';
   let hasLoaded = false;
 
   function renderScores(scores) {
@@ -80,14 +83,35 @@
     list.replaceChildren(rows);
   }
 
-  async function refresh() {
+  function refreshLocalScores() {
+    try {
+      const saved = localStorage.getItem(scoreKey);
+      const scores = saved ? JSON.parse(saved) : [];
+      if (!Array.isArray(scores)) throw new Error('Invalid local scores');
+      const topFive = scores.filter((score) => score
+        && typeof score.name === 'string'
+        && Number.isSafeInteger(score.score)
+        && score.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+      renderScores(topFive);
+      dateLabel.textContent = 'This browser · all-time scores';
+      statusLabel.textContent = 'Updates when this browser saves a score.';
+    } catch {
+      renderScores([]);
+      dateLabel.textContent = 'This browser · all-time scores';
+      statusLabel.textContent = 'Could not read scores saved in this browser.';
+    }
+  }
+
+  async function refreshBoothScores() {
     try {
       const response = await fetch('/api/scores', { cache: 'no-store' });
       if (!response.ok) throw new Error('Score request failed');
       const result = await response.json();
       if (!Array.isArray(result.scores) || typeof result.date !== 'string') throw new Error('Invalid score response');
       renderScores(result.scores);
-      dateLabel.textContent = new Date(`${result.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+      dateLabel.textContent = `Today · ${new Date(`${result.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`;
       statusLabel.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
       hasLoaded = true;
     } catch {
@@ -96,8 +120,15 @@
   }
 
   renderScores([]);
-  refresh();
-  window.setInterval(refresh, 3000);
+  if (boothMode) {
+    refreshBoothScores();
+    window.setInterval(refreshBoothScores, 3000);
+  } else {
+    refreshLocalScores();
+    window.addEventListener('storage', (event) => {
+      if (event.key === scoreKey || event.key === null) refreshLocalScores();
+    });
+  }
 </script>
 </body>
 </html>

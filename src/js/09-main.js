@@ -1,5 +1,6 @@
 // ============================================================ render & resize
 const SCREENS = { title: drawTitle, name: drawNameEntry, over: drawOver };
+const leaderboardLink = document.getElementById('leaderboard-link');
 
 function hotSpot() {
   if (!ptr.hover) return false;
@@ -20,7 +21,17 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   if (game.screen === 'play') drawRun(game.run);
   else SCREENS[game.screen]();
+  updateLeaderboardLink();
   setCursor();
+}
+
+function updateLeaderboardLink() {
+  const visible = location.protocol !== 'file:' && (game.screen === 'title' || game.screen === 'over');
+  leaderboardLink.hidden = !visible;
+  if (!visible) return;
+  const rect = canvas.getBoundingClientRect();
+  leaderboardLink.style.left = `${rect.left + rect.width * (16 / W)}px`;
+  leaderboardLink.style.top = `${rect.top + rect.height * (16 / H)}px`;
 }
 
 function resize() {

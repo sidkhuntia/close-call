@@ -102,8 +102,9 @@ export function createServer({ dataFile = DEFAULT_DATA_FILE, now = () => new Dat
 
     if (request.method === 'GET' && url.pathname === '/leaderboard.html') {
       const html = await readFile(join(ROOT, 'src/leaderboard.html'), 'utf8');
+      if (!html.includes(BOOTH_MARKER)) throw new Error('Leaderboard is missing its booth marker.');
       response.writeHead(200, { 'cache-control': 'no-store', 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff' });
-      response.end(html);
+      response.end(html.replace(BOOTH_MARKER, BOOTH_ENABLED_MARKER));
       return;
     }
 
