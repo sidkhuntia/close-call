@@ -9,6 +9,7 @@ function hurt(run) {
   run.shake = 14;
   run.hurtFlash = 1;
   sfx('hurt');
+  muffleHit();
   burst(run, p.x, p.y, C.red, 18, 220, 0.6, 3);
   if (run.hearts <= 0) {
     run.dying = 1.1;
@@ -43,7 +44,7 @@ function spawnRailThrough(run, px, py, ang, wind) {
   const len = borderExit(ox + dx, oy + dy, dx, dy) + 4;
   run.rails.push({ ox, oy, dx, dy, len, t: 0, wind, fire: 0.25, fired: false, grazed: false });
   addCaster(run, 'rail', ox, oy, ang, wind + 0.25);
-  sfx('railCharge', { dur: wind });
+  sfx('railCharge', { dur: wind, x: ox });
 }
 
 function spawnRail(run, cfg) {
@@ -68,7 +69,7 @@ function spawnLob(run, kind, cfg) {
   const flight = (kind === 'fire' ? 1.3 : 1.1) / Math.min(cfg.speed, 1.4);
   run.lobs.push({ kind, sx, sy, lx, ly, t: 0, flight, peak: kind === 'fire' ? 120 : 140, spin: rand(0, TAU) });
   addCaster(run, kind, e.x, e.y, Math.atan2(ly - e.y, lx - e.x), flight * 0.6);
-  sfx('throw');
+  sfx('throw', { x: e.x });
 }
 
 function spawnDrone(run, cfg) {
@@ -79,7 +80,7 @@ function spawnDrone(run, cfg) {
     life: 10.5, r: 11, grazed: false, dead: false, roll: 0,
   });
   addCaster(run, 'drone', e.x, e.y, Math.atan2(e.ny, e.nx), 1.1);
-  sfx('droneWarn');
+  sfx('droneWarn', { x: e.x });
 }
 
 function wallGaps(len) {
@@ -108,10 +109,10 @@ function spawnWall(run, cfg) {
   };
   run.walls.push(w);
   run.wallCool = 6;
-  sfx('wallWarn');
   const widest = segs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
   const mid = (widest[0] + widest[1]) / 2, edge = dir > 0 ? 0 : extent;
   const [cx, cy] = axis === 'h' ? [mid, edge] : [edge, mid];
+  sfx('wallWarn', { x: cx });
   addCaster(run, 'wall', cx, cy, axis === 'h' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI), w.warn + 0.4);
 }
 
@@ -121,7 +122,7 @@ function spawnBlades(run, cfg) {
   const wind = 0.85 / Math.min(cfg.speed, 1.4);
   run.blades.push({ x, y, ang: Math.atan2(p.y - y, p.x - x), t: 0, wind, n: 5, fired: 0, next: 0, gap: 0.13, done: false });
   addCaster(run, 'knives', e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), wind + 0.7);
-  sfx('knivesCharge');
+  sfx('knivesCharge', { x: e.x });
 }
 
 function spawnShard(run) {
@@ -176,13 +177,13 @@ function landLob(run, l, cfg) {
     burst(run, l.lx, l.ly, FX.raze, 18, 240, 0.5, 3);
     burst(run, l.lx, l.ly, FX.white, 8, 160, 0.35, 2.5);
     run.shake = Math.max(run.shake, 6);
-    sfx('blast');
+    sfx('blast', { x: l.lx });
   } else {
     const tongues = Array.from({ length: 28 }, () => ({ a: rand(0, TAU), r: Math.sqrt(Math.random()) * 0.92, ph: rand(0, TAU), s: rand(0.6, 1.2) }));
     run.fires.push({ x: l.lx, y: l.ly, t: 0, grow: 1.2, burn: 4, fade: 1, maxR: 78, grazed: false, tongues, scorched: false });
     burst(run, l.lx, l.ly, FX.flame[1], 16, 170, 0.5, 3);
     run.shake = Math.max(run.shake, 4);
-    sfx('ignite');
+    sfx('ignite', { x: l.lx });
   }
 }
 
@@ -191,7 +192,7 @@ const fireActive = (f) => f.t < f.grow + f.burn;
 
 function killDrone(run, d, cause) {
   d.dead = true;
-  sfx('droneDown');
+  sfx('droneDown', { x: d.x });
   burst(run, d.x, d.y, FX.raze, 22, 280, 0.8, 3.2);
   burst(run, d.x, d.y, FX.white, 12, 180, 0.5, 2.5);
   addDecal(run, { kind: 'burn', x: d.x, y: d.y, r: 26 });
@@ -211,7 +212,7 @@ function updateRails(run, dt) {
     if (r.t >= r.wind && !r.fired) {
       r.fired = true;
       run.shake = Math.max(run.shake, 6);
-      sfx('railFire');
+      sfx('railFire', { x: r.ox });
       burst(run, r.ox + r.dx * 8, r.oy + r.dy * 8, FX.fury, 14, 240, 0.4, 3);
       burst(run, r.ox + r.dx * r.len, r.oy + r.dy * r.len, FX.fury, 10, 200, 0.4, 2.5);
       addDecal(run, { kind: 'scorch', x: r.ox, y: r.oy, dx: r.dx, dy: r.dy, len: r.len, life: 1.6, max: 1.6 });
@@ -289,7 +290,7 @@ function updateDrones(run, dt) {
     d.roll += sp * dt * 0.25;
     if (touch(run, d, dist(p.x, p.y, d.x, d.y), d.r)) {
       d.dead = true;
-      sfx('blast');
+      sfx('blast', { x: d.x });
       burst(run, d.x, d.y, FX.raze, 18, 240, 0.6, 3);
     }
   }
@@ -310,7 +311,7 @@ function updateBlades(run, dt) {
     if (k.next > 0) continue;
     const b = bladePos(k, k.fired);
     shoot(run, b.x, b.y, Math.atan2(p.y - b.y, p.x - b.x), 540, 4, 'knife');
-    sfx('knife');
+    sfx('knife', { x: b.x });
     burst(run, b.x, b.y, FX.white, 4, 90, 0.3, 2);
     k.fired++;
     k.next = k.gap;
@@ -337,7 +338,7 @@ function updateShards(run, dt) {
       s.dead = true;
       const pts = POINTS.orb * multiplier(run);
       addScore(run, pts);
-      sfx('orb');
+      sfx('orb', { x: s.x });
       addPop(run, s.x, s.y - 12, `+${pts}`, C.amber, 20);
       burst(run, s.x, s.y, C.amber, 16, 180, 0.5, 2.8);
     }

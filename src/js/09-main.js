@@ -12,7 +12,7 @@ function hotSpot() {
 }
 
 function setCursor() {
-  const c = game.screen === 'play' ? 'none' : hotSpot() ? 'pointer' : 'default';
+  const c = game.screen === 'play' ? (game.paused ? 'default' : 'none') : hotSpot() ? 'pointer' : 'default';
   if (canvas.style.cursor !== c) canvas.style.cursor = c;
 }
 

@@ -15,11 +15,11 @@ let baseUrl;
 const now = new Date(2026, 11, 13, 23, 30);
 const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 
-async function runGeneratedGame(booth) {
+async function runGeneratedGame(booth, initialScores) {
   const html = await readFile(join(ROOT, 'index.html'), 'utf8');
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script, 'generated game script should exist');
-  const storage = new Map();
+  const storage = new Map(initialScores ? [['closecall.scores.v3', initialScores]] : []);
   const requests = [];
   const canvas = { style: {}, getContext: () => ({}), addEventListener() {} };
   const nameInput = { addEventListener() {}, blur() {} };
@@ -35,6 +35,8 @@ async function runGeneratedGame(booth) {
     createElement: () => ({ getContext: () => ({}) }),
     querySelector: () => ({ content: booth ? 'true' : 'false' }),
     fonts: { load: () => Promise.resolve() },
+    addEventListener() {},
+    hidden: false,
   };
   const context = {
     window,
@@ -272,6 +274,52 @@ test('validates posts and returns today’s top five in score order', async () =
     ],
   });
   assert.equal(JSON.parse(await readFile(dataFile, 'utf8')).length, 7);
+});
+
+test('keeps one row per name holding that name\u2019s best score', async () => {
+  const { game, startRun, update, storage } = await runGeneratedGame(false);
+  const saved = () => JSON.parse(storage.get('closecall.scores.v3')).map(({ name, score }) => ({ name, score }));
+  finishDebugRun(game, update, 'REYNA', 171);
+  startRun();
+  finishDebugRun(game, update, 'REYNA', 1176);
+  assert.deepEqual(saved(), [{ name: 'REYNA', score: 1176 }]);
+  assert.equal(game.over.best, true);
+  assert.equal(game.over.place, 0);
+  startRun();
+  finishDebugRun(game, update, 'REYNA', 500);
+  assert.deepEqual(saved(), [{ name: 'REYNA', score: 1176 }]);
+  assert.equal(game.scores.length, 1);
+  assert.equal(game.over.best, false);
+  assert.equal(game.over.row, game.scores[0]);
+});
+
+test('collapses duplicate names saved by an older version on load', async () => {
+  const { game } = await runGeneratedGame(false, JSON.stringify([
+    { name: 'REYNA', score: 1176 }, { name: 'SAGE', score: 600 }, { name: 'REYNA', score: 171 },
+  ]));
+  assert.deepEqual(JSON.parse(JSON.stringify(game.scores.map(({ name, score }) => ({ name, score })))), [
+    { name: 'REYNA', score: 1176 }, { name: 'SAGE', score: 600 },
+  ]);
+});
+
+test('public leaderboard collapses duplicate names to their best score', async () => {
+  const page = await runLeaderboard(false, JSON.stringify([
+    { name: 'REYNA', score: 171 }, { name: 'SAGE', score: 600 }, { name: 'REYNA', score: 1176 },
+  ]));
+  assert.deepEqual(page.displayedNames(), ['REYNA', 'SAGE', '—', '—', '—']);
+});
+
+test('booth endpoint returns one row per name with its best score', async () => {
+  for (const [name, score] of [['REYNA', 171], ['SAGE', 600], ['REYNA', 1176], ['REYNA', 300]]) {
+    await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score }),
+    });
+  }
+  const { scores } = await (await fetch(`${baseUrl}/api/scores`)).json();
+  assert.deepEqual(scores.map(({ name, score }) => ({ name, score })), [
+    { name: 'REYNA', score: 1176 }, { name: 'SAGE', score: 600 },
+  ]);
+  assert.equal(JSON.parse(await readFile(dataFile, 'utf8')).length, 4);
 });
 
 test('preserves scores across a server restart and filters earlier dates', async () => {

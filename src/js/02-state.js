@@ -1,5 +1,8 @@
 // ============================================================ input
-const ptr = { x: W / 2, y: H / 2, hover: false };
+const ptr = { x: W / 2, y: H / 2, hover: false, touch: false };
+const FINE_POINTER = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+const RESUME_RADIUS = 24;
+const PAUSE_LIMIT = 30;
 const TOUCH_GAIN = 1;
 let drag = null;
 
@@ -10,23 +13,56 @@ function toLogical(e) {
 
 function steer(p) {
   const run = game.run;
-  if (game.screen !== 'play' || !run || run.dying) return;
+  if (game.screen !== 'play' || !run || run.dying || game.paused) return;
   run.player.x = clamp(p.x, 8, W - 8);
   run.player.y = clamp(p.y, 8, H - 8);
 }
 
 function nudge(dx, dy) {
   const run = game.run;
-  if (game.screen !== 'play' || !run || run.dying) return;
+  if (game.screen !== 'play' || !run || run.dying || game.paused) return;
   run.player.x = clamp(run.player.x + dx * TOUCH_GAIN, 8, W - 8);
   run.player.y = clamp(run.player.y + dy * TOUCH_GAIN, 8, H - 8);
 }
 
-const isTouch = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
+const isTouch = (e) => !!e && (e.pointerType === 'touch' || e.pointerType === 'pen');
+
+// ---- pause: mouse steering is absolute, so a mouse only resumes by returning to the token
+function pauseGame() {
+  const run = game.run;
+  if (game.screen !== 'play' || !run || run.dying > 0 || game.paused) return;
+  game.paused = true;
+  game.pausedT = 0;
+  drag = null;
+  setWorldAudioPaused(true);
+  sfx('pause');
+}
+
+function clearPause() {
+  if (!game.paused) return;
+  game.paused = false;
+  game.pausedT = 0;
+  setWorldAudioPaused(false);
+}
+
+function resumeGame() {
+  if (!game.paused) return;
+  clearPause();
+  sfx('resume');
+}
+
+function nearToken(p) {
+  const run = game.run;
+  return !!run && dist(p.x, p.y, run.player.x, run.player.y) <= RESUME_RADIUS;
+}
 
 function onPointerMove(p) {
   ptr.x = p.x; ptr.y = p.y; ptr.hover = true;
   game.idle = 0;
+  if (game.paused) {
+    if (!ptr.touch && nearToken(p)) { resumeGame(); steer(p); }
+    return;
+  }
   steer(p);
 }
 
@@ -69,23 +105,56 @@ function typeKey(label) {
   sfx('click');
 }
 
+const ONCE_KEYS = ['Enter', ' ', 'Escape', 'p', 'm'];
+
 function onKey(e) {
-  if (game.screen !== 'name') return;
-  game.idle = 0;
-  const typing = document.activeElement === nameInput;
-  if (e.key === 'Enter') confirmName();
-  else if (e.key === 'Escape') toTitle();
-  else if (!typing && /^[a-z0-9]$/i.test(e.key)) { typeKey(e.key); focusName(); }
-  else if (!typing && e.key === 'Backspace') { typeKey('Del'); focusName(); }
-  else return;
+  const key = e.key;
+  const lower = typeof key === 'string' ? key.toLowerCase() : key;
+  if (game.screen === 'name') {
+    game.idle = 0;
+    const typing = document.activeElement === nameInput;
+    if (e.repeat && (key === 'Enter' || key === 'Escape')) { e.preventDefault(); return; }
+    if (key === 'Enter') confirmName();
+    else if (key === 'Escape') toTitle();
+    else if (!typing && /^[a-z0-9]$/i.test(key)) { typeKey(key); focusName(); }
+    else if (!typing && key === 'Backspace') { typeKey('Del'); focusName(); }
+    else return;
+    e.preventDefault();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const arrow = key === 'ArrowLeft' || key === 'ArrowRight';
+  if (!arrow && !ONCE_KEYS.includes(key) && !ONCE_KEYS.includes(lower)) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if ((key === 'Enter' || key === ' ') && (tag === 'A' || tag === 'BUTTON')) return;
   e.preventDefault();
+  if (e.repeat && !arrow) return;
+  game.idle = 0;
+  if (lower === 'm') return toggleMute();
+  if (game.screen === 'title') {
+    if (arrow) selectAgent((game.selected + (key === 'ArrowRight' ? 1 : ROSTER.length - 1)) % ROSTER.length);
+    else if (key === 'Enter' || key === ' ') openNameEntry();
+  } else if (game.screen === 'play') {
+    if (key !== 'Escape' && lower !== 'p') return;
+    if (!game.paused) pauseGame();
+    else if (ptr.touch || (ptr.hover && nearToken(ptr))) resumeGame();
+  } else if (game.screen === 'over') {
+    if ((key === 'Enter' || key === ' ') && game.overT > 0.7) startRun();
+    else if (key === 'Escape') toTitle();
+  }
 }
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  ptr.touch = isTouch(e);
   unlockAudio();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
   const p = toLogical(e);
+  if (game.screen === 'play' && game.paused) {
+    if (isTouch(e)) resumeGame();
+    else onPointerMove(p);
+    return;
+  }
   if (isTouch(e) && game.screen === 'play') {
     if (!drag) drag = { id: e.pointerId, x: p.x, y: p.y };
     game.idle = 0;
@@ -96,8 +165,10 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   e.preventDefault();
+  ptr.touch = isTouch(e);
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   if (isTouch(e) && game.screen === 'play') {
+    if (game.paused) return;
     if (!e.buttons || (drag && drag.id !== e.pointerId)) return;
     game.idle = 0;
     const p = toLogical(e);
@@ -113,14 +184,20 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endDrag = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, endDrag);
-canvas.addEventListener('pointerleave', () => { ptr.hover = false; });
+canvas.addEventListener('pointerleave', (e) => {
+  ptr.hover = false;
+  if (!isTouch(e)) pauseGame();
+});
+window.addEventListener('blur', pauseGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => { unlockAudio(); onKey(e); });
 
 // ============================================================ state
+const SCORE_KEY = 'closecall.scores.v3';
 const game = {
   screen: 'title', selected: 0, name: '', draft: '',
-  run: null, over: null, scores: loadScores(), t: 0, idle: 0, overT: 0,
+  run: null, over: null, scores: loadScores(), t: 0, idle: 0, overT: 0, paused: false, pausedT: 0,
 };
 
 const ROUNDS = [
@@ -181,6 +258,7 @@ function createRun() {
 
 function startRun() {
   nameInput.blur();
+  clearPause();
   game.screen = 'play';
   resize();
   ptr.x = W / 2; ptr.y = H / 2;
@@ -194,6 +272,7 @@ function startRun() {
 
 function toTitle() {
   nameInput.blur();
+  clearPause();
   drag = null;
   game.run = null;
   game.over = null;
@@ -211,7 +290,7 @@ function enterRound(run, n) {
 
 function finishRun(run) {
   const entry = { score: Math.floor(run.score), name: run.name, agent: run.agent.name, date: new Date().toISOString().slice(0, 10) };
-  const place = submitScore(entry);
+  const { place, row, best } = submitScore(entry);
   if (document.querySelector('meta[name="close-call-booth"]')?.content === 'true' && entry.score > 0) {
     try {
       fetch('/api/scores', {
@@ -222,7 +301,7 @@ function finishRun(run) {
     } catch (e) { /* booth server unavailable */ }
   }
   game.over = {
-    entry, place, rank: rankFor(entry.score), round: run.round,
+    entry, place, row, best, rank: rankFor(entry.score), round: run.round,
     bestCombo: run.bestCombo, time: run.t, grazes: run.grazes, baits: run.baits,
   };
   game.screen = 'over';
@@ -234,25 +313,31 @@ function finishRun(run) {
 }
 
 // ============================================================ scoring
-const SCORE_KEY = 'closecall.scores.v3';
 const RANK_TOP = 4000;
 const POINTS = { second: 2, graze: 5, orb: 20, bot: 50, round: 50, flawless: 100 };
+
+function bestPerName(list) {
+  const seen = new Set();
+  return list.slice().sort((a, b) => b.score - a.score)
+    .filter((s) => { const k = String(s.name).toLowerCase(); return !seen.has(k) && seen.add(k); });
+}
 
 function loadScores() {
   try {
     const list = JSON.parse(localStorage.getItem(SCORE_KEY) || '[]');
-    return Array.isArray(list) ? list.filter((s) => s && typeof s.score === 'number').slice(0, 5) : [];
+    return Array.isArray(list) ? bestPerName(list.filter((s) => s && typeof s.score === 'number')).slice(0, 5) : [];
   } catch (e) { return []; }
 }
 
 function submitScore(entry) {
-  if (entry.score <= 0) return -1;
-  game.scores.push(entry);
-  game.scores.sort((a, b) => b.score - a.score);
+  const key = String(entry.name).toLowerCase();
+  const old = game.scores.find((s) => String(s.name).toLowerCase() === key);
+  if (entry.score <= 0) return { place: -1, row: old || null, best: false };
+  if (old && old.score >= entry.score) return { place: game.scores.indexOf(old), row: old, best: false };
+  game.scores = bestPerName(game.scores.concat(entry)).slice(0, 5);
   const place = game.scores.indexOf(entry);
-  game.scores = game.scores.slice(0, 5);
   try { localStorage.setItem(SCORE_KEY, JSON.stringify(game.scores)); } catch (e) { /* storage unavailable */ }
-  return place < 5 ? place : -1;
+  return { place, row: place < 0 ? null : entry, best: true };
 }
 
 function rankFor(score) {
@@ -277,14 +362,16 @@ function addGraze(run) {
   if (run.t - run.lastGraze < 0.07) return;
   run.lastGraze = run.t;
   addScore(run, POINTS.graze * m);
-  sfx('graze', { m, rate: 1 + (m - 1) * 0.06 });
+  sfx('graze', { m, x: run.player.x, rate: 1 + (m - 1) * 0.06 });
   addPop(run, run.player.x, run.player.y - 28, m > 1 ? `close! x${m}` : 'close!', C.amber);
 }
 
 function updateCombo(run, dt) {
   if (run.chain <= 0) return;
   run.comboT -= dt;
-  if (run.comboT <= 0) run.chain = 0;
+  if (run.comboT > 0) return;
+  if (multiplier(run) >= 3) sfx('comboLost');
+  run.chain = 0;
 }
 
 function clearRound(run) {

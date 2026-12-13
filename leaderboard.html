@@ -93,6 +93,7 @@
         && Number.isSafeInteger(score.score)
         && score.score > 0)
         .sort((a, b) => b.score - a.score)
+        .filter((score, i, all) => all.findIndex((other) => other.name.toLowerCase() === score.name.toLowerCase()) === i)
         .slice(0, 5);
       renderScores(topFive);
       dateLabel.textContent = 'This browser · all-time scores';

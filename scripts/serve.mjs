@@ -84,6 +84,7 @@ async function writeScores(dataFile, scores) {
 function todayTopFive(scores, date) {
   return scores.filter((entry) => entry.date === date)
     .sort((a, b) => b.score - a.score)
+    .filter((entry, i, all) => all.findIndex((other) => other.name.toLowerCase() === entry.name.toLowerCase()) === i)
     .slice(0, 5);
 }
 

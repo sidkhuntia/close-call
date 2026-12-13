@@ -35,6 +35,10 @@ function updateRun(run, dt) {
   run.shake = Math.max(0, run.shake - dt * 30);
   updateFx(run, dt);
   if (run.dying > 0) { run.dying -= dt; if (run.dying <= 0) finishRun(run); return; }
+  if (run.hearts === 1) {
+    run.beatT = (run.beatT || 0) - dt;
+    if (run.beatT <= 0) { sfx('heartbeat'); run.beatT = 0.85; }
+  } else run.beatT = 0;
   const cfg = roundCfg(run.round);
   updatePlayer(run, dt);
   updateCombo(run, dt);
@@ -52,7 +56,14 @@ function updateRun(run, dt) {
 
 function update(dt) {
   game.t += dt;
-  if (game.screen === 'play') updateRun(game.run, dt);
+  if (game.screen === 'play') {
+    if (!game.paused) updateRun(game.run, dt);
+    else if ((game.pausedT += dt) >= PAUSE_LIMIT) {
+      const run = game.run;
+      clearPause();
+      finishRun(run);
+    }
+  }
   else if (game.screen === 'over') {
     game.overT += dt;
     game.idle += dt;

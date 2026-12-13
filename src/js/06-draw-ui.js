@@ -67,9 +67,9 @@ function drawHud(run) {
 }
 
 function drawRun(run) {
-  const k = (REDUCED ? 0.25 : 1) * run.shake;
+  const k = game.paused ? 0 : (REDUCED ? 0.25 : 1) * run.shake;
   ctx.save();
-  ctx.translate(rand(-1, 1) * k, rand(-1, 1) * k);
+  if (k) ctx.translate(rand(-1, 1) * k, rand(-1, 1) * k);
   drawFloor();
   drawDecals(run);
   drawFires(run);
@@ -96,6 +96,22 @@ function drawRun(run) {
     ctx.fillStyle = `rgba(255,255,255,${run.flash * (REDUCED ? 0.2 : 0.6)})`;
     ctx.fillRect(0, 0, W, H);
   }
+  if (game.paused) drawPause(run);
+}
+
+function drawPause(run) {
+  const p = run.player;
+  ctx.fillStyle = 'rgba(7,12,17,.62)';
+  ctx.fillRect(0, 0, W, H);
+  drawPlayer(run);
+  const pulse = REDUCED ? 0 : Math.sin(game.t * 4);
+  ctx.strokeStyle = C.teal; ctx.lineWidth = 2; ctx.globalAlpha = 0.7 + 0.3 * pulse;
+  ctx.beginPath(); ctx.arc(p.x, p.y, 30 + 2 * pulse, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 1;
+  let ty = H / 2 - 40;
+  if (Math.abs(p.y - (ty - 10)) < 120) ty = p.y < H / 2 ? H * 0.75 : H * 0.25;
+  dtxt('PAUSED', W / 2, ty, 52, C.cream, 'center');
+  txt(ptr.touch ? 'Tap to resume' : 'Move onto your agent to resume', W / 2, ty + 36, 16, C.mute, 'center', 500);
 }
 
 // ============================================================ layout
@@ -191,6 +207,7 @@ function drawTitle() {
   dtxt(agent.name.toUpperCase(), W / 2, 300, 28, C.cream, 'center');
   txt(agent.role, W / 2, 320, 14, C.mute, 'center', 500);
   drawButton(PLAY_BTN, 'Play', ptr.hover && inRect(ptr, PLAY_BTN));
+  if (FINE_POINTER) txt('or press Enter', PLAY_BTN.x + PLAY_BTN.w + 18, PLAY_BTN.y + PLAY_BTN.h / 2 + 5, 14, C.mute, 'left', 500);
   drawScoreTable(260, 420, 440, null);
   drawMuteButton();
 }
@@ -257,11 +274,12 @@ function drawOver() {
   dtxt(o.entry.name.toUpperCase(), W / 2, 122, 26, C.cream, 'center');
   dtxt(fmt(o.entry.score), W / 2, 208, 88, C.cream, 'center');
   drawRankLine(o.rank, 252);
-  if (o.place === 0) txt('New high score', W / 2, 286, 20, C.amber, 'center');
+  if (!o.best && o.row) txt(`Your best: ${fmt(o.row.score)}`, W / 2, 286, 20, C.mute, 'center');
+  else if (o.place === 0) txt('New high score', W / 2, 286, 20, C.amber, 'center');
   else if (o.place > 0) txt('Made the top 5', W / 2, 286, 20, C.teal, 'center');
   drawOverStats(o);
-  drawScoreTable(260, 362, 440, o.entry);
+  drawScoreTable(260, 362, 440, o.row);
   drawButton(AGAIN_BTN, 'Play again', game.overT > 0.7 && ptr.hover && inRect(ptr, AGAIN_BTN));
-  txt(`Title in ${Math.max(0, Math.ceil(15 - game.idle))} s`, AGAIN_BTN.x + AGAIN_BTN.w + 18, AGAIN_BTN.y + 32, 14, C.mute, 'left', 500);
+  txt(`${FINE_POINTER ? 'Enter to replay · title' : 'Title'} in ${Math.max(0, Math.ceil(15 - game.idle))} s`, AGAIN_BTN.x + AGAIN_BTN.w + 18, AGAIN_BTN.y + 32, 14, C.mute, 'left', 500);
   drawMuteButton();
 }
