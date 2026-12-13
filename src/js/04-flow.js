@@ -47,7 +47,7 @@ function updateRun(run, dt) {
   updateBlades(run, dt);
   updateBullets(run, dt);
   updateShards(run, dt);
-  addScore(run, 10 * dt);
+  addScore(run, POINTS.second * dt);
 }
 
 function update(dt) {

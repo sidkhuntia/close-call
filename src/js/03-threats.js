@@ -196,7 +196,7 @@ function killDrone(run, d, cause) {
   burst(run, d.x, d.y, FX.white, 12, 180, 0.5, 2.5);
   addDecal(run, { kind: 'burn', x: d.x, y: d.y, r: 26 });
   run.shake = Math.max(run.shake, 8);
-  const pts = 500 * multiplier(run);
+  const pts = POINTS.bot * multiplier(run);
   addScore(run, pts);
   addPop(run, d.x, d.y - 14, `Boom Bot down +${pts}`, C.amber, 20);
   run.baits++;
@@ -335,7 +335,7 @@ function updateShards(run, dt) {
     s.t += dt;
     if (dist(p.x, p.y, s.x, s.y) < 24) {
       s.dead = true;
-      const pts = 150 * multiplier(run);
+      const pts = POINTS.orb * multiplier(run);
       addScore(run, pts);
       sfx('orb');
       addPop(run, s.x, s.y - 12, `+${pts}`, C.amber, 20);

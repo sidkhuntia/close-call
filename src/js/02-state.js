@@ -189,7 +189,8 @@ function finishRun(run) {
 
 // ============================================================ scoring
 const SCORE_KEY = 'closecall.scores.v3';
-const RANK_TOP = 30000;
+const RANK_TOP = 4000;
+const POINTS = { second: 2, graze: 5, orb: 20, bot: 50, round: 50, flawless: 100 };
 
 function loadScores() {
   try {
@@ -229,7 +230,7 @@ function addGraze(run) {
   run.bestCombo = Math.max(run.bestCombo, m);
   if (run.t - run.lastGraze < 0.07) return;
   run.lastGraze = run.t;
-  addScore(run, 50 * m);
+  addScore(run, POINTS.graze * m);
   sfx('graze', { m, rate: 1 + (m - 1) * 0.06 });
   addPop(run, run.player.x, run.player.y - 28, m > 1 ? `close! x${m}` : 'close!', C.amber);
 }
@@ -242,11 +243,11 @@ function updateCombo(run, dt) {
 
 function clearRound(run) {
   const p = run.player;
-  addScore(run, 500);
-  addPop(run, p.x, p.y - 46, '+500', C.teal, 20);
+  addScore(run, POINTS.round);
+  addPop(run, p.x, p.y - 46, `+${POINTS.round}`, C.teal, 20);
   if (!run.hitThisRound) {
-    addScore(run, 1000);
-    addPop(run, p.x, p.y - 72, '+1000', C.amber, 20);
+    addScore(run, POINTS.flawless);
+    addPop(run, p.x, p.y - 72, `+${POINTS.flawless}`, C.amber, 20);
     run.banner = { text: 'Flawless', color: C.amber, t: 0, max: 1.3 };
   } else if (run.hearts === 1) run.banner = { text: 'Clutch', color: C.teal, t: 0, max: 1.3 };
   run.flash = 1;

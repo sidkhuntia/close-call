@@ -1,7 +1,9 @@
 // ============================================================ audio
-// Every cue is synthesized; a file in assets/sfx/<name>.mp3 replaces the synth for that cue.
+// Cues play recorded files from assets/sfx/<cue>.<n>.mp3 (a random variant each time); cues without files use the synth.
 const MUTE_KEY = 'closecall.muted';
 const audio = { ctx: null, out: null, noise: null, buffers: {}, last: {}, muted: localStorage.getItem(MUTE_KEY) === '1' };
+const FILE_VOL = { click: 0.35, pick: 0.4, graze: 0.5, knife: 0.45, orb: 0.6, knivesCharge: 0.5, start: 0.6, wallWarn: 0.7, ignite: 0.6 };
+const THUMP = { railFire: 90, blast: 110, droneDown: 100 };
 const SFX_GAP = { graze: 0.06, blast: 0.05, railCharge: 0.1, railFire: 0.05, pew: 0.07, knife: 0.04, throw: 0.08 };
 
 function unlockAudio() {
@@ -26,8 +28,11 @@ function makeNoise(a) {
 }
 
 function decodeFiles(a) {
-  for (const [name, uri] of Object.entries(MANIFEST.sfx || {})) {
-    fetch(uri).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)).then((buf) => { audio.buffers[name] = buf; }).catch(() => {});
+  for (const [file, uri] of Object.entries(MANIFEST.sfx || {})) {
+    const name = file.split('.')[0];
+    fetch(uri).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b))
+      .then((buf) => { (audio.buffers[name] = audio.buffers[name] || []).push(buf); })
+      .catch(() => {});
   }
 }
 
@@ -97,13 +102,15 @@ function sfx(name, opts = {}) {
   const now = a.currentTime;
   if (now - (audio.last[name] || -1) < (SFX_GAP[name] || 0)) return;
   audio.last[name] = now;
-  const buf = audio.buffers[name];
-  if (buf) {
+  const bufs = audio.buffers[name];
+  if (bufs && bufs.length) {
     const src = a.createBufferSource(), g = a.createGain();
-    src.buffer = buf; g.gain.value = opts.vol || 0.8;
-    if (opts.rate) src.playbackRate.value = opts.rate;
+    src.buffer = pick(bufs);
+    g.gain.value = FILE_VOL[name] || 0.8;
+    src.playbackRate.value = (opts.rate || 1) * rand(0.95, 1.05);
     src.connect(g).connect(audio.out);
     src.start();
+    if (THUMP[name]) tone(THUMP[name], 0.3, { vol: 0.35, to: 38 });
     return;
   }
   if (SYNTH[name]) SYNTH[name](opts);
