@@ -177,6 +177,15 @@ function enterRound(run, n) {
 function finishRun(run) {
   const entry = { score: Math.floor(run.score), name: run.name, agent: run.agent.name, date: new Date().toISOString().slice(0, 10) };
   const place = submitScore(entry);
+  if (document.querySelector('meta[name="close-call-booth"]')?.content === 'true' && entry.score > 0) {
+    try {
+      fetch('/api/scores', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: entry.name, score: entry.score }),
+      }).catch(() => {});
+    } catch (e) { /* booth server unavailable */ }
+  }
   game.over = {
     entry, place, rank: rankFor(entry.score), round: run.round,
     bestCombo: run.bestCombo, time: run.t, grazes: run.grazes, baits: run.baits,

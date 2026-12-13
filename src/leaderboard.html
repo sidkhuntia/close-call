@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Close Call — Leaderboard</title>
+<style>
+  @font-face { font-family: Anton; font-style: normal; font-weight: 400; font-display: swap; src: url('/assets/fonts/anton.woff2') format('woff2'); }
+  @font-face { font-family: Barlow; font-style: normal; font-weight: 500; font-display: swap; src: url('/assets/fonts/barlow-500.woff2') format('woff2'); }
+  @font-face { font-family: Barlow; font-style: normal; font-weight: 700; font-display: swap; src: url('/assets/fonts/barlow-700.woff2') format('woff2'); }
+  :root { color-scheme: dark; font-family: Barlow, system-ui, sans-serif; background: #070c11; color: #ece8e1; font-synthesis: none; }
+  * { box-sizing: border-box; }
+  body { min-width: 320px; min-height: 100vh; min-height: 100svh; margin: 0; background: radial-gradient(ellipse at 50% 0, #152636 0, #070c11 64%); }
+  main { display: flex; flex-direction: column; width: min(1120px, 100%); min-height: 100vh; min-height: 100svh; margin: 0 auto; padding: clamp(24px, 5vw, 64px); }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 30px; border-bottom: 1px solid rgba(236,232,225,.2); }
+  h1 { margin: 0; font-family: Anton, Impact, sans-serif; font-size: clamp(48px, 8vw, 88px); font-weight: 400; line-height: .96; letter-spacing: .01em; }
+  h1 span { color: #ff4655; }
+  #date { margin: 0 0 8px; color: rgba(236,232,225,.62); font-size: 18px; font-weight: 500; text-align: right; }
+  .columns, .score-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(110px, auto); align-items: center; column-gap: 20px; }
+  .columns { padding: 18px 4px 12px; color: rgba(236,232,225,.62); font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .columns span:last-child { text-align: right; }
+  ol { display: flex; flex: 1; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .score-row { min-height: 100px; padding: 12px 4px; border-top: 1px solid rgba(236,232,225,.14); }
+  .place { color: #f5a524; font-family: Anton, Impact, sans-serif; font-size: 40px; line-height: 1; }
+  .player { min-width: 0; overflow-wrap: anywhere; color: #ece8e1; font-size: clamp(22px, 3.2vw, 34px); font-weight: 700; }
+  .score { color: #3ee6c1; font-family: Anton, Impact, sans-serif; font-size: clamp(30px, 4vw, 44px); line-height: 1; text-align: right; }
+  .empty { color: rgba(236,232,225,.3); font-weight: 500; }
+  footer { min-height: 28px; padding-top: 16px; color: rgba(236,232,225,.62); font-size: 14px; }
+  @media (max-width: 520px) {
+    main { padding: 28px 20px 20px; }
+    header { align-items: flex-start; flex-direction: column; gap: 14px; padding-bottom: 22px; }
+    h1 { font-size: 56px; }
+    #date { margin: 0; font-size: 16px; text-align: left; }
+    .columns, .score-row { grid-template-columns: 52px minmax(0, 1fr) minmax(76px, auto); column-gap: 12px; }
+    .columns { padding-top: 16px; font-size: 13px; }
+    .score-row { min-height: 86px; }
+    .place { font-size: 34px; }
+    .player { font-size: clamp(20px, 6vw, 26px); }
+    .score { font-size: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Today's <span>top five</span></h1>
+    <p id="date">Waiting for today's scores</p>
+  </header>
+  <div class="columns" aria-hidden="true"><span>Place</span><span>Player</span><span>Score</span></div>
+  <ol id="scores" aria-live="polite" aria-label="Today's top five scores"></ol>
+  <footer id="status" role="status">Connecting to this booth…</footer>
+</main>
+<script>
+  'use strict';
+  const list = document.getElementById('scores');
+  const dateLabel = document.getElementById('date');
+  const statusLabel = document.getElementById('status');
+  let hasLoaded = false;
+
+  function renderScores(scores) {
+    const rows = document.createDocumentFragment();
+    for (let index = 0; index < 5; index++) {
+      const score = scores[index];
+      const row = document.createElement('li');
+      row.className = 'score-row';
+      const place = document.createElement('span');
+      place.className = 'place';
+      place.textContent = String(index + 1);
+      const player = document.createElement('span');
+      player.className = score ? 'player' : 'player empty';
+      player.textContent = score ? score.name : '—';
+      const points = document.createElement('span');
+      points.className = score ? 'score' : 'score empty';
+      points.textContent = score ? score.score.toLocaleString('en-US') : '—';
+      row.append(place, player, points);
+      rows.append(row);
+    }
+    list.replaceChildren(rows);
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch('/api/scores', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Score request failed');
+      const result = await response.json();
+      if (!Array.isArray(result.scores) || typeof result.date !== 'string') throw new Error('Invalid score response');
+      renderScores(result.scores);
+      dateLabel.textContent = new Date(`${result.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+      statusLabel.textContent = `Updated ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+      hasLoaded = true;
+    } catch {
+      statusLabel.textContent = hasLoaded ? 'Connection interrupted. Showing the last update.' : 'Waiting for the booth server.';
+    }
+  }
+
+  renderScores([]);
+  refresh();
+  window.setInterval(refresh, 3000);
+</script>
+</body>
+</html>

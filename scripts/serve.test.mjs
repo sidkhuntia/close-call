@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { createServer } from './serve.mjs';
+
+const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+let dataDir;
+let dataFile;
+let server;
+let baseUrl;
+const now = new Date(2026, 11, 13, 23, 30);
+const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+
+async function runGeneratedGame(booth) {
+  const html = await readFile(join(ROOT, 'index.html'), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, 'generated game script should exist');
+  const storage = new Map();
+  const requests = [];
+  const canvas = { style: {}, getContext: () => ({}), addEventListener() {} };
+  const nameInput = { addEventListener() {}, blur() {} };
+  const window = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    devicePixelRatio: 1,
+    innerWidth: 960,
+    innerHeight: 600,
+  };
+  const document = {
+    getElementById: (id) => id === 'game' ? canvas : nameInput,
+    createElement: () => ({ getContext: () => ({}) }),
+    querySelector: () => ({ content: booth ? 'true' : 'false' }),
+    fonts: { load: () => Promise.resolve() },
+  };
+  const context = {
+    window,
+    document,
+    location: { search: '?autoplay' },
+    localStorage: {
+      getItem: (key) => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+    URLSearchParams,
+    fetch: (url, options) => { requests.push({ url, options }); return Promise.resolve({ ok: true }); },
+    requestAnimationFrame() {},
+    matchMedia: () => ({ matches: false }),
+    Image: class { set src(value) { this.source = value; } },
+  };
+  runInNewContext(script, context);
+  return { game: window.__dbg.game, startRun: window.__dbg.startRun, update: window.__dbg.update, storage, requests };
+}
+
+function finishDebugRun(game, update, name, score) {
+  game.run.name = name;
+  game.run.score = score;
+  game.run.dying = 0.001;
+  update(0.01);
+}
+
+async function startServer() {
+  server = createServer({ dataFile, now: () => new Date(now) });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+}
+
+async function stopServer() {
+  if (!server?.listening) return;
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  server = null;
+}
+
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), 'close-call-serve-test-'));
+  dataFile = join(dataDir, 'scores.json');
+  await startServer();
+});
+
+afterEach(async () => {
+  await stopServer();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+test('keeps standalone scoring local and booth posting disabled', async () => {
+  const html = await readFile(join(ROOT, 'index.html'), 'utf8');
+  assert.match(html, /name="close-call-booth" content="false"/);
+  assert.doesNotMatch(html, /name="close-call-booth" content="true"/);
+  assert.match(html, /localStorage\.setItem\(SCORE_KEY, JSON\.stringify\(game\.scores\)\)/);
+});
+
+test('completes two standalone runs into localStorage without posting', async () => {
+  const { game, startRun, update, storage, requests } = await runGeneratedGame(false);
+  finishDebugRun(game, update, 'ALPHA', 321);
+  startRun();
+  finishDebugRun(game, update, 'BRAVO', 456);
+
+  assert.deepEqual(JSON.parse(storage.get('closecall.scores.v3')).map(({ name, score }) => ({ name, score })), [
+    { name: 'BRAVO', score: 456 },
+    { name: 'ALPHA', score: 321 },
+  ]);
+  assert.equal(requests.length, 0);
+});
+
+test('posts each completed booth run once after local scoring', async () => {
+  const { game, startRun, update, storage, requests } = await runGeneratedGame(true);
+  finishDebugRun(game, update, 'ALPHA', 321);
+  startRun();
+  finishDebugRun(game, update, 'BRAVO', 456);
+
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map(({ url, options }) => [url, JSON.parse(options.body)]), [
+    ['/api/scores', { name: 'ALPHA', score: 321 }],
+    ['/api/scores', { name: 'BRAVO', score: 456 }],
+  ]);
+  assert.equal(JSON.parse(storage.get('closecall.scores.v3')).length, 2);
+});
+
+test('serves the booth game, scoreboard, and local font assets', async () => {
+  const game = await fetch(`${baseUrl}/`);
+  assert.equal(game.status, 200);
+  assert.match(await game.text(), /name="close-call-booth" content="true"/);
+
+  const leaderboard = await fetch(`${baseUrl}/leaderboard.html`);
+  assert.equal(leaderboard.status, 200);
+  assert.match(await leaderboard.text(), /Today's top five/);
+
+  const font = await fetch(`${baseUrl}/assets/fonts/anton.woff2`);
+  assert.equal(font.status, 200);
+  assert.match(font.headers.get('content-type'), /font\/woff2/);
+});
+
+test('shows each of two consecutive score submissions on the second-screen endpoint', async () => {
+  for (const [name, score] of [['FIRST', 120], ['SECOND', 250]]) {
+    const posted = await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score }),
+    });
+    assert.equal(posted.status, 201);
+
+    const leaderboard = await fetch(`${baseUrl}/api/scores`);
+    const result = await leaderboard.json();
+    assert.deepEqual(result.scores.map((entry) => entry.name), name === 'FIRST' ? ['FIRST'] : ['SECOND', 'FIRST']);
+    assert.equal(result.date, today);
+  }
+});
+
+test('validates posts and returns today’s top five in score order', async () => {
+  await assert.rejects(readFile(dataFile));
+  await writeFile(dataFile, JSON.stringify([{ name: 'YESTERDAY', score: 900, date: '2026-12-12' }]));
+  for (const payload of [
+    { name: 'lowercase', score: 100 },
+    { name: 'VALID', score: 0 },
+    { name: 'VALID', score: 1.5 },
+    { name: 'TOO_LONG_NAME_123', score: 10 },
+    { name: 'VALID', score: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    const response = await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    assert.equal(response.status, 400, JSON.stringify(payload));
+  }
+
+  for (const [name, score] of [['ALPHA', 120], ['BRAVO', 400], ['CHARLIE', 250], ['DELTA', 75], ['ECHO', 300], ['FOXTROT', 50]]) {
+    const response = await fetch(`${baseUrl}/api/scores`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score, date: '1900-01-01' }),
+    });
+    assert.equal(response.status, 201);
+  }
+
+  const response = await fetch(`${baseUrl}/api/scores`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    date: today,
+    scores: [
+      { name: 'BRAVO', score: 400, date: today },
+      { name: 'ECHO', score: 300, date: today },
+      { name: 'CHARLIE', score: 250, date: today },
+      { name: 'ALPHA', score: 120, date: today },
+      { name: 'DELTA', score: 75, date: today },
+    ],
+  });
+  assert.equal(JSON.parse(await readFile(dataFile, 'utf8')).length, 7);
+});
+
+test('preserves scores across a server restart and filters earlier dates', async () => {
+  const post = await fetch(`${baseUrl}/api/scores`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'PERSIST', score: 700 }),
+  });
+  assert.equal(post.status, 201);
+  await stopServer();
+  await startServer();
+
+  const response = await fetch(`${baseUrl}/api/scores`);
+  assert.deepEqual(await response.json(), {
+    date: today,
+    scores: [{ name: 'PERSIST', score: 700, date: today }],
+  });
+});
+
+test('rejects malformed requests and unknown routes', async () => {
+  const malformed = await fetch(`${baseUrl}/api/scores`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{',
+  });
+  assert.equal(malformed.status, 400);
+
+  const unknown = await fetch(`${baseUrl}/missing`);
+  assert.equal(unknown.status, 404);
+});
