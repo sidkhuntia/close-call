@@ -16,8 +16,7 @@ function setCursor() {
 }
 
 function render() {
-  const s = canvas.width / W;
-  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (game.screen === 'play') drawRun(game.run);
   else SCREENS[game.screen]();
@@ -36,8 +35,7 @@ function updateLeaderboardLink() {
 
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
-  const cw = Math.max(1, Math.floor(W * scale)), ch = Math.max(1, Math.floor(H * scale));
+  const cw = Math.max(1, window.innerWidth), ch = Math.max(1, window.innerHeight);
   canvas.style.width = cw + 'px';
   canvas.style.height = ch + 'px';
   canvas.width = Math.round(cw * dpr);

@@ -63,10 +63,9 @@ function additive(fn) {
 
 // ============================================================ floor
 function buildFloor() {
-  const s = canvas.width / W;
   floor.canvas.width = canvas.width; floor.canvas.height = canvas.height;
   const g = floor.canvas.getContext('2d');
-  g.setTransform(s, 0, 0, s, 0, 0);
+  g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   g.fillStyle = '#0d151d'; g.fillRect(0, 0, W, H);
   g.strokeStyle = 'rgba(236,232,225,.04)'; g.lineWidth = 1;
   g.beginPath();
