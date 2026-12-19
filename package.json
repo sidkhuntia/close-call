@@ -2,6 +2,8 @@
   "name": "close-call",
   "private": true,
   "scripts": {
+    "booth": "node scripts/serve.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "build": "node scripts/build.mjs",
     "fetch-assets": "node scripts/fetch-assets.mjs",
     "fetch-sounds": "bash scripts/fetch-sounds.sh"

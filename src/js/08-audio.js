@@ -13,7 +13,7 @@ const FILE_VOL = {
   orb: 0.6, round: 0.7, graze: 0.45, knife: 0.4,
   click: 0.3, pick: 0.4, start: 0.6, pause: 0.4, resume: 0.4,
 };
-const DRY = new Set(['click', 'pick', 'start', 'pause', 'resume', 'hurt', 'defeat']);
+const DRY = new Set(['click', 'pick', 'start', 'pause', 'resume', 'hurt', 'defeat', 'tick', 'go', 'flawless', 'clutch', 'combo', 'highScore', 'topFive']);
 const THUMP = { railFire: 90, blast: 110, droneDown: 100 };
 const SFX_GAP = { graze: 0.06, blast: 0.05, railCharge: 0.1, railFire: 0.05, pew: 0.07, knife: 0.04, throw: 0.08 };
 
@@ -28,7 +28,7 @@ function holdParam(param, t) {
 // Hit: duck the world to a dull thud, then bloom back over ~0.7s.
 function muffleHit() {
   const a = audio.ctx;
-  if (!a || !audio.fx) return;
+  if (!a || !audio.fx || attractOn()) return;
   const t = a.currentTime;
   holdParam(audio.muffle.frequency, t); holdParam(audio.fx.gain, t);
   audio.muffle.frequency.setValueAtTime(500, t);
@@ -119,7 +119,7 @@ function noise(dur, { vol = 0.2, filter = 'lowpass', freq = 1200, to = null, q =
   src.start(t, Math.random()); src.stop(t + dur + 0.05);
 }
 
-const arp = (notes, step, opts) => notes.forEach((n, i) => tone(n, step * 1.6, { ...opts, delay: i * step }));
+const arp = (notes, step, opts = {}) => notes.forEach((n, i) => tone(n, step * 1.6, { ...opts, delay: (opts.delay || 0) + i * step }));
 
 const SYNTH = {
   click: () => tone(1200, 0.05, { type: 'square', vol: 0.06 }),
@@ -148,11 +148,54 @@ const SYNTH = {
   hurt: () => { tone(220, 0.32, { type: 'square', vol: 0.18, to: 55 }); noise(0.25, { vol: 0.25, freq: 900 }); },
   round: () => arp([523, 659, 784, 1047], 0.08, { type: 'triangle', vol: 0.12 }),
   defeat: () => arp([392, 330, 262, 196], 0.18, { type: 'sawtooth', vol: 0.06 }),
+  // Countdown: n = seconds left (3, 2, 1) climbs a whole step each second; go resolves it.
+  tick: (o) => {
+    const f = 880 * Math.pow(1.122, 3 - clamp(o.n || 3, 1, 3));
+    tone(f, 0.09, { type: 'square', vol: 0.05 });
+    tone(f * 2, 0.07, { type: 'sine', vol: 0.04, delay: 0.01 });
+    noise(0.025, { vol: 0.04, filter: 'highpass', freq: 5000 });
+  },
+  go: () => {
+    arp([523, 784, 1047], 0.05, { type: 'triangle', vol: 0.12 });
+    tone(1568, 0.3, { type: 'sine', vol: 0.08, delay: 0.15 });
+    tone(65, 0.3, { vol: 0.25, to: 40 });
+  },
+  // Achievements layer over the round file cue: flawless sparkles up, clutch is a heartbeat that resolves.
+  flawless: () => {
+    arp([1047, 1319, 1568, 2093], 0.065, { type: 'triangle', vol: 0.09, delay: 0.1 });
+    tone(2637, 0.5, { type: 'sine', vol: 0.05, delay: 0.38 });
+    tone(3136, 0.45, { type: 'sine', vol: 0.035, delay: 0.42 });
+    noise(0.5, { vol: 0.05, filter: 'highpass', freq: 6000, to: 9000, delay: 0.3, attack: 0.1 });
+  },
+  clutch: () => {
+    tone(98, 0.35, { vol: 0.3, to: 55 });
+    arp([392, 523, 659, 784], 0.07, { type: 'sawtooth', vol: 0.05, delay: 0.12 });
+    tone(1047, 0.45, { type: 'triangle', vol: 0.08, delay: 0.4 });
+  },
+  combo: (o) => {
+    const k = Math.pow(1.122, ((o.m || 3) - 3) * 2);
+    arp([784 * k, 1175 * k], 0.05, { type: 'triangle', vol: 0.1 });
+    tone(1568 * k, 0.25, { type: 'sine', vol: 0.05, delay: 0.1 });
+  },
+  // Score fanfares wait out the ~1 s defeat cue, then rise from a low swell into a held chord.
+  highScore: () => {
+    const d = 0.85;
+    tone(131, 0.9, { vol: 0.28, to: 98, delay: d });
+    arp([523, 659, 784, 1047, 1319, 1568], 0.085, { type: 'triangle', vol: 0.11, delay: d });
+    [523, 659, 784, 1047].forEach((f) => tone(f, 1.3, { type: 'sine', vol: 0.06, delay: d + 0.55, attack: 0.02 }));
+    for (let i = 0; i < 8; i++) tone(rand(2400, 4200), 0.07, { type: 'sine', vol: 0.03, delay: d + 0.6 + i * 0.06 });
+    noise(0.9, { vol: 0.05, filter: 'highpass', freq: 5000, delay: d + 0.55, attack: 0.05 });
+  },
+  topFive: () => {
+    const d = 0.85;
+    arp([523, 659, 784], 0.09, { type: 'triangle', vol: 0.1, delay: d });
+    tone(1047, 0.6, { type: 'sine', vol: 0.07, delay: d + 0.3 });
+  },
 };
 
 function sfx(name, opts = {}) {
   const a = audio.ctx;
-  if (!a || audio.muted || a.state !== 'running') return;
+  if (!a || audio.muted || a.state !== 'running' || attractOn()) return;
   const now = a.currentTime;
   if (now - (audio.last[name] || -1) < (SFX_GAP[name] || 0)) return;
   audio.last[name] = now;

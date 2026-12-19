@@ -12,7 +12,7 @@ function hotSpot() {
 }
 
 function setCursor() {
-  const c = game.screen === 'play' ? (game.paused ? 'default' : 'none') : hotSpot() ? 'pointer' : 'default';
+  const c = game.screen === 'play' ? (game.paused ? 'default' : 'none') : !game.attract && hotSpot() ? 'pointer' : 'default';
   if (canvas.style.cursor !== c) canvas.style.cursor = c;
 }
 
@@ -23,13 +23,14 @@ function render() {
   const s = view.scale * view.dpr;
   ctx.setTransform(s, 0, 0, s, view.x * view.dpr, view.y * view.dpr);
   if (game.screen === 'play') drawRun(game.run);
+  else if (attractOn()) drawAttract();
   else SCREENS[game.screen]();
   updateLeaderboardLink();
   setCursor();
 }
 
 function updateLeaderboardLink() {
-  const visible = location.protocol !== 'file:' && (game.screen === 'title' || game.screen === 'over');
+  const visible = location.protocol !== 'file:' && !game.attract && (game.screen === 'title' || game.screen === 'over');
   leaderboardLink.hidden = !visible;
   if (!visible) return;
   leaderboardLink.style.left = '16px';
@@ -40,22 +41,25 @@ function resize() {
   const dpr = window.devicePixelRatio || 1;
   const cw = Math.max(1, window.innerWidth), ch = Math.max(1, window.innerHeight);
   const oldW = W, oldH = H;
-  if (game.screen === 'play') {
+  if (game.screen === 'play' || attractOn()) {
     const scale = Math.min(cw, ch) / 600;
     W = cw / scale; H = ch / scale;
     view.scale = scale; view.x = 0; view.y = 0;
-    if (game.run) {
-      const p = game.run.player;
+    const active = game.attract?.run || game.run;
+    if (active) {
+      const p = active.player;
       p.x = p.px = clamp(p.x / oldW * W, 8, W - 8);
       p.y = p.py = clamp(p.y / oldH * H, 8, H - 8);
     }
   } else {
-    W = 960; H = 600;
+    view.tall = ch / cw >= 1.42;
+    W = 960; H = view.tall ? 1000 : 600;
+    layoutMenu(view.tall);
     const portrait = ch > cw;
-    view.scale = Math.min(cw / (portrait ? 720 : W), ch / H);
+    view.scale = Math.min(cw / (view.tall ? 540 : portrait ? 720 : W), ch / H);
     view.x = (cw - W * view.scale) / 2;
     view.y = (ch - H * view.scale) / 2;
-    MUTE_BTN.x = portrait ? 798 : 898;
+    MUTE_BTN.x = view.tall ? 666 : portrait ? 798 : 898;
   }
   view.dpr = dpr;
   canvas.style.width = cw + 'px';

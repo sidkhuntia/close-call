@@ -95,6 +95,7 @@ async function runLeaderboard(booth, initialScores) {
     intervals,
     statusLabel,
     dateLabel,
+    list,
     displayedNames: () => list.children.map((row) => row.children[1].textContent),
     onStorage: listeners.get('storage'),
   };
@@ -151,6 +152,7 @@ test('public leaderboard reads this browser’s all-time top five and follows st
     { name: 'FOXTROT', score: 500, date: '2021-01-06' },
   ];
   const page = await runLeaderboard(false, JSON.stringify(saved));
+  assert.equal(page.list.className, '');
   assert.deepEqual(page.displayedNames(), ['BRAVO', 'FOXTROT', 'CHARLIE', 'DELTA', 'ECHO']);
   assert.match(page.dateLabel.textContent, /all-time/);
   assert.equal(page.requests.length, 0);
@@ -158,16 +160,21 @@ test('public leaderboard reads this browser’s all-time top five and follows st
 
   page.storage.set('closecall.scores.v3', JSON.stringify([{ name: 'GOLF', score: 1000 }]));
   page.onStorage({ key: 'closecall.scores.v3' });
+  assert.equal(page.list.className, 'is-sparse');
+  assert.match(page.list.children[1].className, /open/);
   assert.deepEqual(page.displayedNames(), ['GOLF', '—', '—', '—', '—']);
 
   page.storage.clear();
   page.onStorage({ key: null });
+  assert.equal(page.list.className, 'is-empty');
   assert.deepEqual(page.displayedNames(), ['—', '—', '—', '—', '—']);
 });
 
 test('public leaderboard handles malformed local scores without requesting the booth API', async () => {
   const page = await runLeaderboard(false, '{not json');
   assert.deepEqual(page.displayedNames(), ['—', '—', '—', '—', '—']);
+  assert.equal(page.list.className, 'is-unknown');
+  assert.doesNotMatch(page.list.children[0].className, /open/);
   assert.match(page.statusLabel.textContent, /Could not read/);
   assert.equal(page.requests.length, 0);
 });

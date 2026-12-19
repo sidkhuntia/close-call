@@ -54,6 +54,15 @@ function updateRun(run, dt) {
   addScore(run, POINTS.second * dt);
 }
 
+// Last three seconds before the over screen returns to the title: one rising tick per second.
+function overCountdown() {
+  const left = Math.ceil(15 - game.idle);
+  if (left > 3 || left < 1) { if (left > 3) game.tickLeft = 0; return; }
+  if (left === game.tickLeft) return;
+  game.tickLeft = left;
+  sfx('tick', { n: left });
+}
+
 function update(dt) {
   game.t += dt;
   if (game.screen === 'play') {
@@ -67,11 +76,12 @@ function update(dt) {
   else if (game.screen === 'over') {
     game.overT += dt;
     game.idle += dt;
+    overCountdown();
     if (game.idle >= 15) toTitle();
   } else if (game.screen === 'name') {
     game.idle += dt;
     if (game.idle >= 30) toTitle();
-  }
+  } else if (game.screen === 'title') updateAttract(dt);
 }
 
 let last = 0, acc = 0;

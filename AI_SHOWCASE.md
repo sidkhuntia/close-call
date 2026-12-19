@@ -25,7 +25,21 @@ The screenshot below shows the task running in WebStorm's agent panel, with the 
 
 ![WebStorm with the AI agent working on the leaderboard task](docs/ai-showcase/webstorm-agent-leaderboard.png)
 
-## What came out
+## From the prompt to a working second screen
+
+The hardest part of the brief was deciding where scores belong. Two tabs in the same browser can share local storage, but the booth needs a list that survives a browser change and resets each day. The server marks the game page it serves. Only a [marked page posts the result](https://github.com/sidkhuntia/close-call/blob/d69068e8d62d43d39384742e7329a3b22ea5e082/src/js/02-state.js#L180-L188). The [server selects today’s scores](https://github.com/sidkhuntia/close-call/blob/d69068e8d62d43d39384742e7329a3b22ea5e082/scripts/serve.mjs#L84-L89) using the booth clock. That keeps the game playable from a single downloaded file while the event can run without Wi-Fi.
+
+The [Junie co-authored commit](https://github.com/sidkhuntia/close-call/commit/d69068e8d62d43d39384742e7329a3b22ea5e082) records the original implementation and eight tests. The [WebStorm configuration commit](https://github.com/sidkhuntia/close-call/commit/2c810867223b1e2eb113071b8592920d5b71e2a3) shows how the build was shared. A [later change](https://github.com/sidkhuntia/close-call/commit/88522f164f4f3007a2a62bb3a2bfb130875d3f42) made repeat attempts more useful at a booth by keeping each name’s best score, so one enthusiastic player cannot fill every slot under the same name.
+
+### Reproduce the workflow in WebStorm
+
+1. Open the repository with a Node.js interpreter configured. Run [build](.idea/runConfigurations/build.xml) to regenerate both offline pages.
+2. Run [test](.idea/runConfigurations/test.xml). The [leaderboard tests](scripts/serve.test.mjs) exercise score submission, date filtering and restart persistence.
+3. Run [booth](.idea/runConfigurations/booth.xml). Open the [game](http://127.0.0.1:4173/) and [second screen](http://127.0.0.1:4173/leaderboard.html). Finish a run with a new name on an empty board and watch the result appear. Restart the booth configuration on the same day and refresh the board to check persistence.
+
+The test and booth configurations were added later to make this demonstration repeatable.
+
+## Original Junie task output
 
 - `scripts/serve.mjs` — the booth server (about 175 lines)
 - `scripts/serve.test.mjs` — 8 tests, run with `node --test scripts/serve.test.mjs`

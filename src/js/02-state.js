@@ -97,7 +97,8 @@ function setDraft(value) {
 
 function focusName() {
   nameInput.value = game.draft;
-  nameInput.focus({ preventScroll: true });
+  // Keep the on-screen keys visible when a touch opened the menu.
+  if (!ptr.touch) nameInput.focus({ preventScroll: true });
 }
 
 function typeKey(label) {
@@ -107,8 +108,14 @@ function typeKey(label) {
 
 const ONCE_KEYS = ['Enter', ' ', 'Escape', 'p', 'm'];
 
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'OS'];
+
 function onKey(e) {
   const key = e.key;
+  if (game.attract) {
+    if (!MODIFIER_KEYS.includes(key)) wakeAttract();
+    return;
+  }
   const lower = typeof key === 'string' ? key.toLowerCase() : key;
   if (game.screen === 'name') {
     game.idle = 0;
@@ -149,7 +156,9 @@ canvas.addEventListener('pointerdown', (e) => {
   ptr.touch = isTouch(e);
   unlockAudio();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+  const woke = wakeAttract();
   const p = toLogical(e);
+  if (woke) { Object.assign(ptr, p, { hover: true }); return; }
   if (game.screen === 'play' && game.paused) {
     if (isTouch(e)) resumeGame();
     else onPointerMove(p);
@@ -166,6 +175,14 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   e.preventDefault();
   ptr.touch = isTouch(e);
+  if (game.attract) {
+    const q = toLogical(e);
+    if (isTouch(e) || !ptr.hover || dist(q.x, q.y, ptr.x, ptr.y) > WAKE_MOVE) {
+      wakeAttract();
+      Object.assign(ptr, toLogical(e), { hover: true });
+    }
+    return;
+  }
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   if (isTouch(e) && game.screen === 'play') {
     if (game.paused) return;
@@ -198,6 +215,7 @@ const SCORE_KEY = 'closecall.scores.v3';
 const game = {
   screen: 'title', selected: 0, name: '', draft: '',
   run: null, over: null, scores: loadScores(), t: 0, idle: 0, overT: 0, paused: false, pausedT: 0,
+  attract: null, tickLeft: 0,
 };
 
 const ROUNDS = [
@@ -225,6 +243,7 @@ function selectAgent(i) {
 }
 
 function openNameEntry() {
+  game.attract = null;
   game.screen = 'name';
   game.draft = '';
   game.idle = 0;
@@ -257,6 +276,7 @@ function createRun() {
 }
 
 function startRun() {
+  game.attract = null;
   nameInput.blur();
   clearPause();
   game.screen = 'play';
@@ -271,6 +291,7 @@ function startRun() {
 }
 
 function toTitle() {
+  game.attract = null;
   nameInput.blur();
   clearPause();
   drag = null;
@@ -289,6 +310,7 @@ function enterRound(run, n) {
 }
 
 function finishRun(run) {
+  if (run.demo) return restartDemo();
   const entry = { score: Math.floor(run.score), name: run.name, agent: run.agent.name, date: new Date().toISOString().slice(0, 10) };
   const { place, row, best } = submitScore(entry);
   if (document.querySelector('meta[name="close-call-booth"]')?.content === 'true' && entry.score > 0) {
@@ -309,7 +331,10 @@ function finishRun(run) {
   resize();
   game.overT = 0;
   game.idle = 0;
+  game.tickLeft = 0;
   sfx('defeat');
+  if (best && place === 0) sfx('highScore');
+  else if (best && place > 0) sfx('topFive');
 }
 
 // ============================================================ scoring
@@ -358,6 +383,7 @@ function addGraze(run) {
   run.comboT = 2.2;
   run.grazes++;
   const m = multiplier(run);
+  if (m >= 3 && m > run.bestCombo) sfx('combo', { m });
   run.bestCombo = Math.max(run.bestCombo, m);
   if (run.t - run.lastGraze < 0.07) return;
   run.lastGraze = run.t;
@@ -378,13 +404,19 @@ function clearRound(run) {
   const p = run.player;
   addScore(run, POINTS.round);
   addPop(run, p.x, p.y - 46, `+${POINTS.round}`, C.teal, 20);
+  let medal = null;
   if (!run.hitThisRound) {
     addScore(run, POINTS.flawless);
     addPop(run, p.x, p.y - 72, `+${POINTS.flawless}`, C.amber, 20);
     run.banner = { text: 'Flawless', color: C.amber, t: 0, max: 1.3 };
-  } else if (run.hearts === 1) run.banner = { text: 'Clutch', color: C.teal, t: 0, max: 1.3 };
+    medal = 'flawless';
+  } else if (run.hearts === 1) {
+    run.banner = { text: 'Clutch', color: C.teal, t: 0, max: 1.3 };
+    medal = 'clutch';
+  }
   run.flash = 1;
   sfx('round');
+  if (medal) sfx(medal);
   enterRound(run, run.round + 1);
 }
 
